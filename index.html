@@ -28,7 +28,7 @@ p{margin:0;color:var(--muted);font-size:12px;text-align:center;padding:0 12px}
 <body>
 <div id="wrap"><canvas id="c" width="600" height="200"></canvas></div>
 <div class="row"><button id="duck">⬇ CÚI</button><button id="shopBtn">🛒 CỬA HÀNG</button><button id="shareBtn" style="display:none">📤 Khoe điểm</button><button id="muteBtn" aria-label="Âm thanh">🔊</button></div>
-<p>Chạm / Space / ↑ để nhảy (giữ để nhảy cao) · giữ ↓ hoặc nút CÚI để cúi<br>Nhặt xu ●, khiên S chặn 1 va chạm, nam châm M hút xu, tên lửa R bay vọt · Map tự đổi mỗi 600 điểm</p>
+<p>Chạm / Space / ↑ để nhảy (giữ để nhảy cao) · giữ ↓ hoặc nút CÚI để cúi<br>Nhặt xu ●, khiên S chặn 1 va chạm, nam châm M hút xu, tên lửa R bay vọt · Map tự đổi mỗi 1200 điểm</p>
 <div id="shop"><h3 id="shopTitle" style="margin:0"></h3><div id="list" style="display:flex;flex-direction:column;gap:10px;width:100%;align-items:center"></div><button id="closeShop">ĐÓNG</button></div>
 <script>
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
@@ -46,7 +46,7 @@ if(!Array.isArray(save.owned))save.owned=['classic'];
 if(!save.owned.includes('classic'))save.owned.unshift('classic');
 if(!SK.some(k=>k.id===save.skin)||!save.owned.includes(save.skin))save.skin='classic';
 function persist(){dirty=false;try{localStorage.setItem('dinoSave2',JSON.stringify(save))}catch(e){}}
-const CHASE_MAX=360,BASE_X=40,CHASE_X=86,MAP_STEP=600,ROCKET_MAX=180,ROCKET_Y=32;
+const CHASE_MAX=360,BASE_X=40,CHASE_X=86,MAP_STEP=1200,ROCKET_MAX=180,ROCKET_Y=32;
 let dino,obs,coins,items,speed,score,frame,nextObs,over,started,duck=false,jumpHold=false,paused=false,shield,magT,inv,overAt=0,runCoins,fx=[],combo=0,comboT=0,bump=0,curMap=0,prevMap=0,mapFade=0,dirty=false,ac=null,chaseT=0,bigX=-90,shake=0,rocketT=0,skyCoinT=0;
 const sb=document.getElementById('shareBtn');
 const _cc={};
