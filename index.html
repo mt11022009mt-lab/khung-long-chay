@@ -43,7 +43,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .sk,.mission{display:flex;justify-content:space-between;align-items:center;width:100%;border:2px solid var(--muted);border-radius:10px;padding:10px 12px;gap:10px;margin:8px 0}
 .sk small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
 .sk.on{border-color:var(--fg)}
-.sk button{padding:8px 12px;font-size:13px}
+.sk button{padding:8px 12px;font-size:13px;flex-shrink:0;white-space:nowrap}
 .mission{display:block}
 .mission strong{display:block;margin-bottom:5px}
 .bar{height:7px;background:color-mix(in srgb,var(--muted) 25%,transparent);border-radius:9px;overflow:hidden}
@@ -131,9 +131,10 @@ const SK=[
   {id:'cyber',n:'Cyber',p:600,c:'#5f27cd'}
 ];
 const VEH=[
-  {id:'car',n:'Ô tô',p:0,spd:1.08,hp:2,dur:420,vy:-11.5,c:'#e67e22',desc:'+8% tốc · 2 giáp · 7s'},
-  {id:'tank',n:'Xe tăng',p:180,spd:0.88,hp:3,dur:360,vy:-9.6,c:'#556b2f',desc:'-12% tốc · nhảy thấp · 3 giáp · 6s'},
-  {id:'ufo',n:'Đĩa bay UFO',p:260,spd:1,hp:1,dur:360,vy:0,c:'#00a8ff',desc:'Lơ lửng · CÚI/NHẢY bay · 1 giáp · 6s'}
+  {id:'none',n:'Mặc định (Chạy bộ)',p:0,spd:1,hp:0,vy:-11.5,c:null,desc:'Chạy bộ bình thường'},
+  {id:'car',n:'Ô tô',p:80,spd:1.08,hp:2,vy:-11.5,c:'#e67e22',desc:'+8% tốc độ · nhảy thường · 2 giáp'},
+  {id:'tank',n:'Xe tăng',p:150,spd:0.9,hp:3,vy:-9.6,c:'#556b2f',desc:'-10% tốc độ · nhảy thấp · 3 giáp'},
+  {id:'ufo',n:'Đĩa bay UFO',p:220,spd:1,hp:1,vy:0,c:'#00a8ff',desc:'Lơ lửng · NHẢY bay lên / CÚI hạ sát · 1 giáp'}
 ];
 const MAPS=[
   {id:'classic',n:'Cổ điển'},
@@ -155,8 +156,8 @@ const defaults={
   coins:0,
   owned:['classic'],
   skin:'classic',
-  ownedVeh:['car'],
-  veh:'car',
+  ownedVeh:['none'],
+  veh:'none',
   hi:0,
   mute:false,
   theme:'auto',
@@ -182,9 +183,9 @@ function loadSave(){
   x.owned=Array.isArray(raw.owned)?[...new Set(raw.owned.filter(id=>SK.some(s=>s.id===id)))]:['classic'];
   if(!x.owned.includes('classic'))x.owned.unshift('classic');
   x.skin=x.owned.includes(raw.skin)?raw.skin:'classic';
-  x.ownedVeh=Array.isArray(raw.ownedVeh)?[...new Set(raw.ownedVeh.filter(id=>VEH.some(v=>v.id===id)))]:['car'];
-  if(!x.ownedVeh.includes('car'))x.ownedVeh.unshift('car');
-  x.veh=x.ownedVeh.includes(raw.veh)?raw.veh:'car';
+  x.ownedVeh=Array.isArray(raw.ownedVeh)?[...new Set(raw.ownedVeh.filter(id=>VEH.some(v=>v.id===id)))]:['none'];
+  if(!x.ownedVeh.includes('none'))x.ownedVeh.unshift('none');
+  x.veh=x.ownedVeh.includes(raw.veh)?raw.veh:'none';
   x.mute=Boolean(raw.mute);
   x.theme=['auto','light','dark'].includes(raw.theme)?raw.theme:'auto';
   x.motion=raw.motion!==false;
@@ -239,11 +240,21 @@ let dino,obs,coins,items,speed,score,frame,nextObs,over,started=false,duck=false
 let shield,magT,inv,overAt=0,runCoins,fx=[],combo=0,comboT=0,bump=0,shake=0,lastMilestone=0;
 let curMap=0,prevMap=0,mapFade=0,chaseT=0,bigX=-90,rocketT=0,skyCoinT=0,gscroll=0,ac=null,shareTm=0;
 let swordAmmo=0,gunAmmo=0,slashT=0,gunFlashT=0,atkCd=0,bullets=[],_atkOff=null,_atkMode='',_atkCnt=-1;
-let vehT=0,vehHp=0,vehId='car',vehCd=0,ufoY=22,ufoLiftT=0;
+let vehHp=0,vehId='none',vehCd=0,ufoY=22,ufoLiftT=0;
 let activePanel=null,lastFocus=null,panelWasPaused=false;
 
 function curVeh(){return VEH.find(v=>v.id===vehId)||VEH[0]}
-function onVeh(){return vehT>0&&vehHp>0&&rocketT<=0}
+function onVeh(){return vehId!=='none'&&vehHp>0&&rocketT<=0}
+function equipVeh(id){
+  const v=VEH.find(x=>x.id===id)||VEH[0];
+  vehId=v.id;vehHp=v.hp;ufoLiftT=0;
+  if(v.id==='ufo'){
+    ufoY=started?Math.max(22,Math.min(90,G-dino.y-dino.h)):22;
+    if(rocketT<=0){dino.y=G-ufoY-dino.h;dino.vy=0;dino.ground=false}
+  }else if(!started){
+    dino.y=G-dino.h;dino.vy=0;dino.ground=true;
+  }
+}
 
 function activeWeapon(){return gunAmmo>0?'gun':swordAmmo>0?'sword':'none'}
 function syncAtkBtn(){
@@ -271,7 +282,7 @@ function reset(){
   lastMilestone=0;curMap=0;prevMap=0;mapFade=0;
   chaseT=0;bigX=-90;rocketT=0;skyCoinT=0;shake=0;
   swordAmmo=0;gunAmmo=0;slashT=0;gunFlashT=0;atkCd=0;bullets=[];
-  vehT=0;vehHp=0;vehId='car';vehCd=0;ufoY=22;ufoLiftT=0;
+  vehHp=0;vehId='none';vehCd=0;ufoY=22;ufoLiftT=0;equipVeh(save.veh);
   duck=false;duckPid=null;jumpHold=false;jumpPid=null;
   clearTimeout(shareTm);
   sb.style.display='none';sb.textContent='📤 Khoe điểm';
@@ -332,6 +343,7 @@ function collect(c){
 function restart(){
   if(activePanel)return;
   reset();started=true;paused=false;syncAtkBtn();
+  if(onVeh())completeMission('veh');
   $('pauseBtn').textContent='⏸ TẠM DỪNG';
   updateStatus();announce('Bắt đầu lượt mới');
 }
@@ -339,7 +351,9 @@ function jump(hold=false){
   unlock();
   if(paused||activePanel)return;
   if(over){if(performance.now()-overAt>350)restart();return}
+  const firstStart=!started;
   started=true;syncAtkBtn();
+  if(firstStart&&onVeh())completeMission('veh');
   jumpHold=hold;
   if(onVeh()&&vehId==='ufo'){
     ufoLiftT=hold?10:18;
@@ -470,7 +484,7 @@ function spawn(){
   obs.push(o);
   const groundCoins=!bird&&Math.random()<0.4;
   if(groundCoins)for(let i=0;i<3;i++)coins.push({x:o.x+140+i*22,y:G-18,got:false});
-  if(score>=120&&vehCd<=0&&vehT<=0&&rocketT<=0&&!items.some(i=>i.t==='V')&&Math.random()<0.45){
+  if(save.veh!=='none'&&vehHp<=0&&score>=120&&vehCd<=0&&rocketT<=0&&!items.some(i=>i.t==='V')&&Math.random()<0.45){
     items.push({x:o.x+(groundCoins?218:200),y:G-22,t:'V',got:false});
     vehCd=900+Math.floor(Math.random()*401);
   }else if(Math.random()<0.21){
@@ -525,7 +539,7 @@ function end(){
 function update(k){
   if(!started||over||paused)return;
   const prev=score;
-  const effSpeed=speed*(rocketT>0?1.65:vehT>0?curVeh().spd:1);
+  const effSpeed=speed*(rocketT>0?1.65:onVeh()?curVeh().spd:1);
   frame+=k;gscroll+=effSpeed*k*0.5;score+=effSpeed*k*0.1;speed=Math.min(14,6+score/250);
   if(Math.floor(score/100)>Math.floor(prev/100))sfx(784,1046,0.12,'square',0.035);
   if(Math.floor(score/500)>lastMilestone){
@@ -543,11 +557,7 @@ function update(k){
   if(mapFade>0)mapFade=Math.max(0,mapFade-k/45);
   if(shake>0)shake=Math.max(0,shake-0.65*k);
   if(chaseT>0)chaseT=Math.max(0,chaseT-k);
-  if(vehT<=0&&rocketT<=0&&vehCd>0)vehCd=Math.max(0,vehCd-k);
-  if(vehT>0&&rocketT<=0){
-    vehT=Math.max(0,vehT-k);
-    if(vehT===0){vehHp=0;inv=Math.max(inv,25)}
-  }
+  if(save.veh!=='none'&&vehHp<=0&&rocketT<=0&&vehCd>0)vehCd=Math.max(0,vehCd-k);
   const targetX=chaseT>0?CHASE_X:BASE_X;
   dino.x+=(targetX-dino.x)*Math.min(1,0.14*k);
   let bigTargetX=-90;
@@ -565,7 +575,7 @@ function update(k){
     dino.vy=0;dino.ground=false;
     if(wasRocket&&rocketT===0){
       inv=Math.max(inv,50);
-      if(vehT>0&&vehHp>0&&vehId==='ufo')ufoY=Math.max(22,Math.min(90,G-dino.y-dino.h));
+      if(vehId==='ufo'&&vehHp>0)ufoY=Math.max(22,Math.min(90,G-dino.y-dino.h));
       syncAtkBtn();
     }
   }else if(onVeh()&&vehId==='ufo'){
@@ -616,7 +626,7 @@ function update(k){
   items.forEach(i=>{
     if(i.got)return;
     if(Math.hypot(i.x-cx,i.y-cy)<28){
-      if(i.t==='V'&&rocketT>0)return;
+      if(i.t==='V'&&(rocketT>0||save.veh==='none'))return;
       i.got=true;
       if(i.t==='R'){
         rocketT=ROCKET_MAX;chaseT=0;slashT=0;gunFlashT=0;syncAtkBtn();
@@ -625,8 +635,7 @@ function update(k){
         announce('Tên lửa đã kích hoạt');
       }else if(i.t==='V'){
         const v=VEH.find(x=>x.id===save.veh)||VEH[0];
-        vehId=v.id;vehT=v.dur;vehHp=v.hp;ufoLiftT=0;
-        if(v.id==='ufo')ufoY=Math.max(22,Math.min(90,G-(dino.y+dino.h)));
+        equipVeh(save.veh);
         completeMission('veh');
         sfx(330,660,0.16,'triangle',0.05);
         fx.push({t:'t',txt:v.n.toUpperCase()+'!',c:v.c,x:i.x,y:i.y-10,vx:0,vy:-0.7,g:0,life:36,max:36});
@@ -719,7 +728,7 @@ function update(k){
         completeMission('shield');
         sfx(420,180,0.15,'sawtooth',0.045);
         announce('Khiên đã chặn va chạm');
-      }else if(vehT>0&&vehHp>0){
+      }else if(onVeh()){
         vehHp--;o.dead=true;
         const v=curVeh();
         if(save.motion){
@@ -731,7 +740,7 @@ function update(k){
           }
         }
         if(vehHp<=0){
-          vehT=0;inv=35;
+          vehId='none';vehHp=0;inv=35;
           sfx(180,65,0.22,'sawtooth',0.05);
           fx.push({t:'t',txt:'VỠ XE!',c:'#e74c3c',x:dino.x+20,y:dino.y-8,vx:0,vy:-0.8,g:0,life:32,max:32});
           announce('Phương tiện đã vỡ');
@@ -1113,14 +1122,21 @@ function draw(){
   let barY=34;
   if(magT>0){ctx.fillStyle='#e74c3c';ctx.fillRect(12,barY,Math.max(0,magT/600*60),4);barY+=8}
   if(rocketT>0){ctx.fillStyle='#ff6b00';ctx.fillRect(12,barY,Math.max(0,rocketT/ROCKET_MAX*60),4);barY+=8}
-  if(vehT>0&&vehHp>0){
+  if(onVeh()){
     const v=curVeh();
-    ctx.fillStyle=v.c;ctx.fillRect(12,barY,Math.max(0,vehT/v.dur*60),4);
+    ctx.save();
+    ctx.font='bold 10px ui-monospace,Menlo,monospace';
+    ctx.textAlign='left';
+    ctx.fillStyle=v.c;
+    const label=v.n.toUpperCase();
+    ctx.fillText(label,12,barY+6);
+    const lx=12+ctx.measureText(label).width+6;
     for(let i=0;i<v.hp;i++){
       ctx.fillStyle=i<vehHp?'#2ecc71':'rgba(128,128,128,0.35)';
-      ctx.fillRect(76+i*8,barY,6,4);
+      ctx.fillRect(lx+i*8,barY,6,5);
     }
-    barY+=8;
+    ctx.restore();
+    barY+=12;
   }
   if(chaseT>0){ctx.fillStyle='#c0392b';ctx.fillRect(12,barY,Math.max(0,chaseT/CHASE_MAX*60),4);barY+=8}
 
@@ -1176,6 +1192,7 @@ function renderShop(){
         save.coins-=s.p;save.ownedVeh.push(s.id);save.veh=s.id;
         unlock();sfx(520,880,0.12,'triangle',0.04);
       }else return;
+      if(!started)equipVeh(save.veh);
       dirty=true;persist();renderShop();
     };
     d.append(info,b);vList.append(d);
@@ -1211,6 +1228,7 @@ $('motionBtn').onclick=()=>{save.motion=!save.motion;dirty=true;updateMotionButt
 $('resetSave').onclick=()=>{
   if(confirm('Xóa toàn bộ dữ liệu game?')){
     save=structuredClone(defaults);dirty=true;persist();
+    if(!started)equipVeh(save.veh);
     applyTheme();renderShop();setMute();
     announce('Đã xóa dữ liệu game');
   }
