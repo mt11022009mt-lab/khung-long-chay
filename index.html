@@ -925,18 +925,20 @@ $('resetSave').onclick=()=>{
 };
 
 sb.onclick=async()=>{
-  const txt=`🦖 Khủng long chạy: ${Math.floor(score)} điểm (Kỷ lục: ${Math.floor(save.hi)})!`;
+  const url='https://khung-long-chay.vercel.app';
+  const txt=`🦖 Khủng long chạy: ${Math.floor(score)} điểm (Kỷ lục: ${Math.floor(save.hi)})! Chơi thử tại:`;
   if(navigator.share){
-    try{await navigator.share({title:'Khủng long chạy',text:txt});return}
+    try{await navigator.share({title:'Khủng long chạy',text:txt,url});return}
     catch(e){if(e&&e.name==='AbortError')return}
   }
+  const full=`${txt} ${url}`;
   let copied=false;
   if(navigator.clipboard&&navigator.clipboard.writeText){
-    try{await navigator.clipboard.writeText(txt);copied=true}catch(e){}
+    try{await navigator.clipboard.writeText(full);copied=true}catch(e){}
   }
   if(!copied){
     const ta=document.createElement('textarea');
-    ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
+    ta.value=full;ta.style.position='fixed';ta.style.opacity='0';
     document.body.appendChild(ta);ta.select();
     try{copied=document.execCommand('copy')}catch(e){}
     ta.remove();
