@@ -39,7 +39,9 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #shop.open,#settings.open{display:flex}
 .panel{width:min(100%,420px);border:2px solid var(--muted);border-radius:14px;padding:16px;background:var(--bg)}
 .panel h2,.panel h3{margin:0 0 12px;text-align:center}
+.panel div+h3{margin-top:14px}
 .sk,.mission{display:flex;justify-content:space-between;align-items:center;width:100%;border:2px solid var(--muted);border-radius:10px;padding:10px 12px;gap:10px;margin:8px 0}
+.sk small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
 .sk.on{border-color:var(--fg)}
 .sk button{padding:8px 12px;font-size:13px}
 .mission{display:block}
@@ -82,6 +84,9 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <div id="shop" aria-hidden="true">
   <div class="panel">
     <h2 id="shopTitle">Cửa hàng</h2>
+    <h3>Phương tiện</h3>
+    <div id="vehList"></div>
+    <h3>Skin</h3>
     <div id="list"></div>
     <h3>Nhiệm vụ</h3>
     <div id="missionList"></div>
@@ -125,6 +130,11 @@ const SK=[
   {id:'king',n:'Vua',p:450,c:'#27ae60'},
   {id:'cyber',n:'Cyber',p:600,c:'#5f27cd'}
 ];
+const VEH=[
+  {id:'car',n:'Ô tô',p:0,spd:1.08,hp:2,dur:420,vy:-11.5,c:'#e67e22',desc:'+8% tốc · 2 giáp · 7s'},
+  {id:'tank',n:'Xe tăng',p:180,spd:0.88,hp:3,dur:360,vy:-9.6,c:'#556b2f',desc:'-12% tốc · nhảy thấp · 3 giáp · 6s'},
+  {id:'ufo',n:'Đĩa bay UFO',p:260,spd:1,hp:1,dur:360,vy:0,c:'#00a8ff',desc:'Lơ lửng · CÚI/NHẢY bay · 1 giáp · 6s'}
+];
 const MAPS=[
   {id:'classic',n:'Cổ điển'},
   {id:'desert',n:'Sa mạc'},
@@ -137,18 +147,21 @@ const MISSIONS=[
   {id:'shield',title:'Dùng khiên phá 1 vật',target:1,reward:25},
   {id:'graze',title:'Thoát chết 1 lần (SUÝT!)',target:1,reward:20},
   {id:'rocket',title:'Dùng tên lửa 1 lần',target:1,reward:20},
-  {id:'slash',title:'Phá 5 vật cản bằng vũ khí',target:5,reward:25}
+  {id:'slash',title:'Phá 5 vật cản bằng vũ khí',target:5,reward:25},
+  {id:'veh',title:'Cưỡi phương tiện 1 lần',target:1,reward:20}
 ];
 const defaults={
   version:VERSION,
   coins:0,
   owned:['classic'],
   skin:'classic',
+  ownedVeh:['car'],
+  veh:'car',
   hi:0,
   mute:false,
   theme:'auto',
   motion:true,
-  missions:{distance:0,coins:0,shield:0,graze:0,rocket:0,slash:0},
+  missions:{distance:0,coins:0,shield:0,graze:0,rocket:0,slash:0,veh:0},
   claimed:[]
 };
 let save=loadSave(),dirty=false,storageError=false;
@@ -169,6 +182,9 @@ function loadSave(){
   x.owned=Array.isArray(raw.owned)?[...new Set(raw.owned.filter(id=>SK.some(s=>s.id===id)))]:['classic'];
   if(!x.owned.includes('classic'))x.owned.unshift('classic');
   x.skin=x.owned.includes(raw.skin)?raw.skin:'classic';
+  x.ownedVeh=Array.isArray(raw.ownedVeh)?[...new Set(raw.ownedVeh.filter(id=>VEH.some(v=>v.id===id)))]:['car'];
+  if(!x.ownedVeh.includes('car'))x.ownedVeh.unshift('car');
+  x.veh=x.ownedVeh.includes(raw.veh)?raw.veh:'car';
   x.mute=Boolean(raw.mute);
   x.theme=['auto','light','dark'].includes(raw.theme)?raw.theme:'auto';
   x.motion=raw.motion!==false;
@@ -223,7 +239,11 @@ let dino,obs,coins,items,speed,score,frame,nextObs,over,started=false,duck=false
 let shield,magT,inv,overAt=0,runCoins,fx=[],combo=0,comboT=0,bump=0,shake=0,lastMilestone=0;
 let curMap=0,prevMap=0,mapFade=0,chaseT=0,bigX=-90,rocketT=0,skyCoinT=0,gscroll=0,ac=null,shareTm=0;
 let swordAmmo=0,gunAmmo=0,slashT=0,gunFlashT=0,atkCd=0,bullets=[],_atkOff=null,_atkMode='',_atkCnt=-1;
+let vehT=0,vehHp=0,vehId='car',vehCd=0,ufoY=22,ufoLiftT=0;
 let activePanel=null,lastFocus=null,panelWasPaused=false;
+
+function curVeh(){return VEH.find(v=>v.id===vehId)||VEH[0]}
+function onVeh(){return vehT>0&&vehHp>0&&rocketT<=0}
 
 function activeWeapon(){return gunAmmo>0?'gun':swordAmmo>0?'sword':'none'}
 function syncAtkBtn(){
@@ -251,6 +271,7 @@ function reset(){
   lastMilestone=0;curMap=0;prevMap=0;mapFade=0;
   chaseT=0;bigX=-90;rocketT=0;skyCoinT=0;shake=0;
   swordAmmo=0;gunAmmo=0;slashT=0;gunFlashT=0;atkCd=0;bullets=[];
+  vehT=0;vehHp=0;vehId='car';vehCd=0;ufoY=22;ufoLiftT=0;
   duck=false;duckPid=null;jumpHold=false;jumpPid=null;
   clearTimeout(shareTm);
   sb.style.display='none';sb.textContent='📤 Khoe điểm';
@@ -320,8 +341,14 @@ function jump(hold=false){
   if(over){if(performance.now()-overAt>350)restart();return}
   started=true;syncAtkBtn();
   jumpHold=hold;
+  if(onVeh()&&vehId==='ufo'){
+    ufoLiftT=hold?10:18;
+    if(ufoY<48)sfx(340,620,0.08,'sine',0.035);
+    announce('Bay lên');updateStatus();
+    return;
+  }
   if(dino.ground){
-    dino.vy=-11.5;dino.ground=false;
+    dino.vy=onVeh()?curVeh().vy:-11.5;dino.ground=false;
     sfx(280,480,0.09);
     announce('Nhảy');updateStatus();
   }
@@ -331,8 +358,8 @@ function attack(){
   if(!started||over||paused||activePanel||rocketT>0||atkCd>0)return;
   if(gunAmmo>0){
     gunAmmo--;gunFlashT=GUN_FLASH;atkCd=GUN_CD;
-    const d=duck&&dino.ground;
-    bullets.push({x:d?dino.x+54:dino.x+42,prevX:dino.x+30,y:d?G-17:dino.y+18,vx:BULLET_SPEED,dead:false,fresh:true});
+    const wp=weaponPose();
+    bullets.push({x:wp.bx,prevX:dino.x+30,y:wp.by,vx:BULLET_SPEED,dead:false,fresh:true});
     syncAtkBtn();
     sfx(880,190,0.08,'sawtooth',0.05);sfx(180,65,0.07,'triangle',0.04);
   }else if(swordAmmo>0){
@@ -443,18 +470,44 @@ function spawn(){
   obs.push(o);
   const groundCoins=!bird&&Math.random()<0.4;
   if(groundCoins)for(let i=0;i<3;i++)coins.push({x:o.x+140+i*22,y:G-18,got:false});
-  if(Math.random()<0.21){
+  if(score>=120&&vehCd<=0&&vehT<=0&&rocketT<=0&&!items.some(i=>i.t==='V')&&Math.random()<0.45){
+    items.push({x:o.x+(groundCoins?218:200),y:G-22,t:'V',got:false});
+    vehCd=900+Math.floor(Math.random()*401);
+  }else if(Math.random()<0.21){
     const r=Math.random(),t=r<0.24?'S':r<0.48?'M':r<0.68?'W':r<0.88?'G':'R';
     items.push({x:o.x+(groundCoins?218:200),y:(t==='W'||t==='G')?G-22:t==='R'?G-50:G-60,t,got:false});
   }
   nextObs=Math.max(35,50+Math.random()*60-speed*2)*(1+speed/20);
 }
 function hitbox(){
+  if(onVeh()){
+    if(vehId==='car')return{x:dino.x-8,y:dino.y+6,w:56,h:38};
+    if(vehId==='tank')return{x:dino.x-10,y:dino.y+2,w:60,h:42};
+    return{x:dino.x-10,y:G-ufoY-28,w:60,h:22};
+  }
   return duck&&dino.ground?{x:dino.x+4,y:G-26,w:50,h:24}:{x:dino.x+6,y:dino.y+4,w:28,h:dino.h-8};
 }
 function slashBox(){
+  if(onVeh()){
+    if(vehId==='ufo')return{x:dino.x+16,y:dino.y-6,w:84,h:dino.h+12};
+    return{x:dino.x+18,y:dino.y-8,w:84,h:dino.h+14};
+  }
   const d=duck&&dino.ground;
   return{x:dino.x+16,y:d?G-38:dino.y-10,w:80,h:d?42:dino.h+16};
+}
+function weaponPose(){
+  const d=duck&&dino.ground&&!onVeh();
+  const x=dino.x,y=dino.y;
+  const v=onVeh()?vehId:null;
+  const py=y+(v==='car'?-4:v==='tank'?-6:v==='ufo'?-4:0);
+  return{
+    d,
+    sx:d?x+46:x+34,sy:d?G-12:py+20,
+    gx:d?x+40:x+28,gy:d?G-20:py+15,
+    bx:d?x+54:x+42,by:d?G-17:py+18,
+    ax:d?x+44:x+34,ay:d?G-18:py+18,sh:d?19:26,
+    scx:x+22,scy:d?G-14:y+22,sr:v?38:34
+  };
 }
 function nearRect(c,a,r){
   const nx=Math.max(a.x,Math.min(c.x,a.x+a.w)),ny=Math.max(a.y,Math.min(c.y,a.y+a.h));
@@ -472,7 +525,7 @@ function end(){
 function update(k){
   if(!started||over||paused)return;
   const prev=score;
-  const effSpeed=speed*(rocketT>0?1.65:1);
+  const effSpeed=speed*(rocketT>0?1.65:vehT>0?curVeh().spd:1);
   frame+=k;gscroll+=effSpeed*k*0.5;score+=effSpeed*k*0.1;speed=Math.min(14,6+score/250);
   if(Math.floor(score/100)>Math.floor(prev/100))sfx(784,1046,0.12,'square',0.035);
   if(Math.floor(score/500)>lastMilestone){
@@ -490,12 +543,17 @@ function update(k){
   if(mapFade>0)mapFade=Math.max(0,mapFade-k/45);
   if(shake>0)shake=Math.max(0,shake-0.65*k);
   if(chaseT>0)chaseT=Math.max(0,chaseT-k);
+  if(vehT<=0&&rocketT<=0&&vehCd>0)vehCd=Math.max(0,vehCd-k);
+  if(vehT>0&&rocketT<=0){
+    vehT=Math.max(0,vehT-k);
+    if(vehT===0){vehHp=0;inv=Math.max(inv,25)}
+  }
   const targetX=chaseT>0?CHASE_X:BASE_X;
   dino.x+=(targetX-dino.x)*Math.min(1,0.14*k);
   let bigTargetX=-90;
   if(chaseT>0){
     const p=chaseT/CHASE_MAX;
-    const nearX=dino.x-72+Math.sin(frame*0.25)*3;
+    const nearX=dino.x-(onVeh()?78:72)+Math.sin(frame*0.25)*3;
     bigTargetX=chaseT>45?nearX-(1-p)*18:-90;
   }
   bigX+=(bigTargetX-bigX)*Math.min(1,(chaseT>0?0.18:0.1)*k);
@@ -505,7 +563,17 @@ function update(k){
     const ry=ROCKET_Y+Math.sin(frame*0.2)*2;
     dino.y+=(ry-dino.y)*Math.min(1,0.25*k);
     dino.vy=0;dino.ground=false;
-    if(wasRocket&&rocketT===0){inv=Math.max(inv,50);syncAtkBtn()}
+    if(wasRocket&&rocketT===0){
+      inv=Math.max(inv,50);
+      if(vehT>0&&vehHp>0&&vehId==='ufo')ufoY=Math.max(22,Math.min(90,G-dino.y-dino.h));
+      syncAtkBtn();
+    }
+  }else if(onVeh()&&vehId==='ufo'){
+    if(ufoLiftT>0)ufoLiftT=Math.max(0,ufoLiftT-k);
+    const ufoTarget=duck?2:(jumpHold||ufoLiftT>0)?82:22;
+    ufoY+=(ufoTarget-ufoY)*Math.min(1,0.16*k);
+    ufoY=Math.max(2,Math.min(90,ufoY));
+    dino.y=G-ufoY-dino.h;dino.vy=0;dino.ground=false;
   }else{
     dino.vy+=0.6*k;
     if(!jumpHold&&dino.vy<0)dino.vy+=0.75*k;
@@ -548,12 +616,21 @@ function update(k){
   items.forEach(i=>{
     if(i.got)return;
     if(Math.hypot(i.x-cx,i.y-cy)<28){
+      if(i.t==='V'&&rocketT>0)return;
       i.got=true;
       if(i.t==='R'){
         rocketT=ROCKET_MAX;chaseT=0;slashT=0;gunFlashT=0;syncAtkBtn();
         completeMission('rocket');
         sfx(220,980,0.25,'sawtooth',0.05);
         announce('Tên lửa đã kích hoạt');
+      }else if(i.t==='V'){
+        const v=VEH.find(x=>x.id===save.veh)||VEH[0];
+        vehId=v.id;vehT=v.dur;vehHp=v.hp;ufoLiftT=0;
+        if(v.id==='ufo')ufoY=Math.max(22,Math.min(90,G-(dino.y+dino.h)));
+        completeMission('veh');
+        sfx(330,660,0.16,'triangle',0.05);
+        fx.push({t:'t',txt:v.n.toUpperCase()+'!',c:v.c,x:i.x,y:i.y-10,vx:0,vy:-0.7,g:0,life:36,max:36});
+        announce('Lên '+v.n);
       }else if(i.t==='W'){
         const gain=Math.min(MAX_SWORD,swordAmmo+SWORD_GAIN)-swordAmmo;
         swordAmmo+=gain;syncAtkBtn();
@@ -642,6 +719,28 @@ function update(k){
         completeMission('shield');
         sfx(420,180,0.15,'sawtooth',0.045);
         announce('Khiên đã chặn va chạm');
+      }else if(vehT>0&&vehHp>0){
+        vehHp--;o.dead=true;
+        const v=curVeh();
+        if(save.motion){
+          shake=Math.max(shake,vehHp<=0?8:5);
+          const mx=o.x+o.w/2,my=o.y+o.h/2;
+          for(let j=0;j<8;j++){
+            const an=Math.random()*6.283,sp=1.2+Math.random()*2.4;
+            fx.push({t:'p',c:j%2===0?v.c:'#fff',x:mx,y:my,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp-1,g:0.15,life:18,max:18});
+          }
+        }
+        if(vehHp<=0){
+          vehT=0;inv=35;
+          sfx(180,65,0.22,'sawtooth',0.05);
+          fx.push({t:'t',txt:'VỠ XE!',c:'#e74c3c',x:dino.x+20,y:dino.y-8,vx:0,vy:-0.8,g:0,life:32,max:32});
+          announce('Phương tiện đã vỡ');
+        }else{
+          inv=28;
+          sfx(260,120,0.14,'square',0.045);
+          fx.push({t:'t',txt:'GIÁP -1',c:v.c,x:dino.x+20,y:dino.y-8,vx:0,vy:-0.8,g:0,life:28,max:28});
+          announce(`Giáp phương tiện còn ${vehHp}`);
+        }
       }else if(chaseT>0){
         end();break;
       }else{
@@ -688,23 +787,7 @@ function drawBigDino(){
   ctx.fillStyle='#4a0b0b';ctx.fillRect(27,2,7,2);
   ctx.restore();
 }
-function drawDino(){
-  if(inv>0&&rocketT<=0&&Math.floor(frame/3)%2)return;
-  const d=duck&&dino.ground,x=dino.x,leg=Math.floor(frame/5)%2,bg=css('--bg');
-  ctx.fillStyle=skinCol();
-  let hx,hy;
-  const hw=d?16:22,hh=d?14:18;
-  if(d){
-    const y=G-26;px(x,y+4,52,16);px(x+40,y,16,14);px(x+50,y+4,6,4);
-    px(x+6,y+20,6,6+(leg?0:-3));px(x+22,y+20,6,6+(leg?-3:0));
-    hx=x+40;hy=y;ctx.fillStyle=bg;px(x+48,y+3,3,3);
-  }else{
-    const y=dino.y;
-    px(x+8,y+16,22,18);px(x,y+14,10,6);px(x+18,y,22,18);px(x+34,y+12,6,4);px(x+30,y+18,6,4);
-    const l=dino.ground?leg:0;
-    px(x+10,y+34,6,10-(l?4:0));px(x+22,y+34,6,10-(l?0:4));
-    hx=x+18;hy=y;ctx.fillStyle=bg;px(x+30,y+4,4,4);
-  }
+function drawSkin(hx,hy,hw,hh,d){
   if(save.skin==='ninja'){ctx.fillStyle='#c0392b';px(hx,hy+(d?1:2),hw,d?2:3);px(hx-6,hy+(d?2:4),6,3)}
   if(save.skin==='astro'){ctx.strokeStyle='#4aa3df';ctx.lineWidth=3;ctx.strokeRect(hx-3,hy-3,hw+6,hh+6)}
   if(save.skin==='cat'){ctx.fillStyle='#e67e22';px(hx,hy-6,6,6);px(hx+hw-6,hy-6,6,6)}
@@ -713,6 +796,78 @@ function drawDino(){
   if(save.skin==='devil'){ctx.fillStyle='#c0392b';px(hx+2,hy-6,4,6);px(hx+hw-6,hy-6,4,6);ctx.fillStyle='#ff4757';px(hx+3,hy-8,2,3);px(hx+hw-5,hy-8,2,3)}
   if(save.skin==='king'){ctx.fillStyle='#f1c40f';px(hx+1,hy-5,hw-2,5);px(hx+1,hy-8,3,3);px(hx+hw/2-1,hy-8,3,3);px(hx+hw-4,hy-8,3,3)}
   if(save.skin==='cyber'){ctx.fillStyle='#00f2fe';px(hx+(d?5:9),hy+3,hw-(d?5:9)+2,4);ctx.fillStyle='#ff2a85';px(hx+2,hy-4,hw-6,4)}
+}
+function drawVehicle(x,d,bg){
+  const y=dino.y,spin=Math.floor(gscroll/6)%2;
+  if(vehId==='car'){
+    ctx.fillStyle='#e67e22';px(x-6,y+20,52,14);px(x+4,y+12,26,10);
+    ctx.fillStyle='#d35400';px(x-8,y+24,6,8);px(x+42,y+24,6,8);
+    ctx.fillStyle='#dff9fb';px(x+22,y+14,8,7);
+    ctx.fillStyle='#f1c40f';px(x+45,y+22,4,4);
+    for(const wx of [x+4,x+34]){
+      ctx.fillStyle='#2c3e50';ctx.beginPath();ctx.arc(wx,y+36,8,0,7);ctx.fill();
+      ctx.fillStyle='#bdc3c7';ctx.beginPath();ctx.arc(wx,y+36,3.5,0,7);ctx.fill();
+      ctx.fillStyle='#2c3e50';
+      if(spin)px(wx-1,y+31,2,10);else px(wx-5,y+35,10,2);
+    }
+  }else if(vehId==='tank'){
+    ctx.fillStyle='#556b2f';px(x-8,y+16,56,14);px(x+6,y+6,28,12);
+    ctx.fillStyle='#3e4f22';px(x+34,y+9,20,5);px(x+52,y+8,4,7);
+    ctx.fillStyle='#2c3e50';px(x-10,y+28,60,14);
+    ctx.fillStyle='#7f8c8d';
+    for(let i=0;i<5;i++){
+      const tx=x-9+((i*11-(gscroll*0.6)%11+11)%55);
+      px(tx,y+30,4,2);px(tx,y+38,4,2);
+    }
+    for(const wx of [x-2,x+12,x+26,x+40]){
+      ctx.fillStyle='#636e72';ctx.beginPath();ctx.arc(wx,y+35,4.5,0,7);ctx.fill();
+    }
+  }else if(vehId==='ufo'){
+    const hRatio=Math.max(0.35,1-ufoY/130);
+    ctx.save();
+    ctx.fillStyle='rgba(0,0,0,0.18)';
+    ctx.beginPath();ctx.ellipse(x+20,G+1,24*hRatio,3.5*hRatio,0,0,7);ctx.fill();
+    ctx.fillStyle='rgba(170,235,255,0.35)';
+    ctx.beginPath();ctx.arc(x+22,y+16,17,Math.PI,0);ctx.fill();
+    ctx.strokeStyle='#74b9ff';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.fillStyle='#00a8ff';
+    ctx.beginPath();ctx.ellipse(x+20,y+22,30,8,0,0,7);ctx.fill();
+    ctx.fillStyle='#2c3e50';
+    ctx.beginPath();ctx.ellipse(x+20,y+24,22,4,0,0,7);ctx.fill();
+    const glow=Math.floor(frame/6)%3;
+    for(let i=0;i<5;i++){
+      ctx.fillStyle=(i+glow)%2===0?'#f1c40f':'#00f2fe';
+      px(x-2+i*10,y+21,4,3);
+    }
+    ctx.restore();
+  }
+}
+function drawDino(){
+  if(inv>0&&rocketT<=0&&Math.floor(frame/3)%2)return;
+  const v=onVeh()?vehId:null;
+  const d=duck&&dino.ground&&!v,x=dino.x,leg=Math.floor(frame/5)%2,bg=css('--bg');
+  ctx.fillStyle=skinCol();
+  let hx,hy;
+  const hw=d?16:22,hh=d?14:18;
+  if(v){
+    const y=dino.y+(v==='car'?-4:v==='tank'?-6:-4);
+    px(x+12,y+16,18,12);px(x+16,y,22,18);px(x+32,y+12,6,4);
+    hx=x+16;hy=y;ctx.fillStyle=bg;px(x+28,y+4,4,4);
+    drawSkin(hx,hy,hw,hh,false);
+    drawVehicle(x,false,bg);
+  }else if(d){
+    const y=G-26;px(x,y+4,52,16);px(x+40,y,16,14);px(x+50,y+4,6,4);
+    px(x+6,y+20,6,6+(leg?0:-3));px(x+22,y+20,6,6+(leg?-3:0));
+    hx=x+40;hy=y;ctx.fillStyle=bg;px(x+48,y+3,3,3);
+    drawSkin(hx,hy,hw,hh,true);
+  }else{
+    const y=dino.y;
+    px(x+8,y+16,22,18);px(x,y+14,10,6);px(x+18,y,22,18);px(x+34,y+12,6,4);px(x+30,y+18,6,4);
+    const l=dino.ground?leg:0;
+    px(x+10,y+34,6,10-(l?4:0));px(x+22,y+34,6,10-(l?0:4));
+    hx=x+18;hy=y;ctx.fillStyle=bg;px(x+30,y+4,4,4);
+    drawSkin(hx,hy,hw,hh,false);
+  }
   if(rocketT>0){
     const rx=x+2,ry=dino.y+18,fl=6+(Math.floor(frame)%4)*2;
     ctx.fillStyle='#e74c3c';px(rx,ry,10,8);
@@ -720,11 +875,12 @@ function drawDino(){
     ctx.fillStyle='#ff6b00';px(rx-fl,ry+1,fl,6);
     ctx.fillStyle='#f1c40f';px(rx-fl*0.5,ry+2,fl*0.5,4);
   }
+  const wp=weaponPose();
   if(rocketT<=0){
     if(slashT>0){
       const sp=1-slashT/SLASH_DUR,ang=-1.25+sp*2.1;
       ctx.save();
-      ctx.translate(d?x+46:x+34,d?G-12:dino.y+20);
+      ctx.translate(wp.sx,wp.sy);
       ctx.rotate(ang);
       ctx.fillStyle='#f1c40f';ctx.fillRect(-4,-2,3,4);ctx.fillRect(2,-5,2,10);
       ctx.fillStyle='#6d4c41';ctx.fillRect(-1,-1.5,3,3);
@@ -733,7 +889,7 @@ function drawDino(){
       ctx.restore();
     }else if(gunAmmo>0){
       const rec=gunFlashT>0?2:0;
-      const gx=(d?x+40:x+28)-rec,gy=d?G-20:dino.y+15;
+      const gx=wp.gx-rec,gy=wp.gy;
       ctx.fillStyle='#2c3e50';px(gx,gy,14,5);px(gx+14,gy+1,4,3);
       ctx.fillStyle='#6d4c41';px(gx+1,gy+5,4,5);
       ctx.fillStyle='#00cec9';px(gx+3,gy+1,9,2);
@@ -742,9 +898,9 @@ function drawDino(){
         ctx.fillStyle='#fff';px(gx+18,gy+1,3,2);
       }
     }else if(swordAmmo>0){
-      const ang=d?-0.22:-0.65;
+      const ang=wp.d?-0.22:-0.65;
       ctx.save();
-      ctx.translate(d?x+46:x+34,d?G-12:dino.y+20);
+      ctx.translate(wp.sx,wp.sy);
       ctx.rotate(ang);
       ctx.fillStyle='#f1c40f';ctx.fillRect(-4,-2,3,4);ctx.fillRect(2,-5,2,10);
       ctx.fillStyle='#6d4c41';ctx.fillRect(-1,-1.5,3,3);
@@ -753,13 +909,13 @@ function drawDino(){
       ctx.restore();
     }
   }
-  if(shield){ctx.strokeStyle='#2e86de';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x+22,(d?G-14:dino.y+22),34,0,7);ctx.stroke()}
+  if(shield){ctx.strokeStyle='#2e86de';ctx.lineWidth=3;ctx.beginPath();ctx.arc(wp.scx,wp.scy,wp.sr,0,7);ctx.stroke()}
   ctx.fillStyle=css('--fg');
 }
 function drawSlash(){
   if(slashT<=0||rocketT>0)return;
-  const d=duck&&dino.ground,x=dino.x;
-  const sp=1-slashT/SLASH_DUR,ax=(d?x+44:x+34)+sp*12,ay=d?G-18:dino.y+18,sh=d?19:26;
+  const wp=weaponPose();
+  const sp=1-slashT/SLASH_DUR,ax=wp.ax+sp*12,ay=wp.ay,sh=wp.sh;
   ctx.save();
   ctx.globalAlpha=Math.min(1,slashT/SLASH_DUR*1.35);
   ctx.fillStyle='#a55eea';
@@ -905,7 +1061,7 @@ function draw(){
     ctx.strokeStyle='#c99a06';ctx.lineWidth=1.5;ctx.stroke();
     if(w>3.5){ctx.fillStyle='#c99a06';ctx.fillRect(c.x-1,c.y-3,2,6)}
   });
-  items.forEach(i=>badge(i.x,i.y,i.t,i.t==='S'?'#2e86de':i.t==='W'?'#8e44ad':i.t==='G'?'#008b8b':i.t==='R'?'#ff6b00':'#e74c3c'));
+  items.forEach(i=>badge(i.x,i.y,i.t,i.t==='S'?'#2e86de':i.t==='W'?'#8e44ad':i.t==='G'?'#008b8b':i.t==='R'?'#ff6b00':i.t==='V'?'#d35400':'#e74c3c'));
   drawBigDino();
   drawDino();
   drawSlash();
@@ -957,6 +1113,15 @@ function draw(){
   let barY=34;
   if(magT>0){ctx.fillStyle='#e74c3c';ctx.fillRect(12,barY,Math.max(0,magT/600*60),4);barY+=8}
   if(rocketT>0){ctx.fillStyle='#ff6b00';ctx.fillRect(12,barY,Math.max(0,rocketT/ROCKET_MAX*60),4);barY+=8}
+  if(vehT>0&&vehHp>0){
+    const v=curVeh();
+    ctx.fillStyle=v.c;ctx.fillRect(12,barY,Math.max(0,vehT/v.dur*60),4);
+    for(let i=0;i<v.hp;i++){
+      ctx.fillStyle=i<vehHp?'#2ecc71':'rgba(128,128,128,0.35)';
+      ctx.fillRect(76+i*8,barY,6,4);
+    }
+    barY+=8;
+  }
   if(chaseT>0){ctx.fillStyle='#c0392b';ctx.fillRect(12,barY,Math.max(0,chaseT/CHASE_MAX*60),4);barY+=8}
 
   ctx.textAlign='center';ctx.fillStyle=fg;
@@ -992,6 +1157,29 @@ function renderMissions(){
 }
 function renderShop(){
   $('shopTitle').textContent='Cửa hàng · ● '+save.coins+' xu';
+  const vList=$('vehList');
+  vList.replaceChildren();
+  for(const s of VEH){
+    const own=save.ownedVeh.includes(s.id),on=save.veh===s.id;
+    const d=document.createElement('div');d.className='sk'+(on?' on':'');
+    const info=document.createElement('div');
+    const n=document.createElement('span');n.textContent=s.n+(on?' ✓':'');
+    const desc=document.createElement('small');desc.textContent=s.desc;
+    info.append(n,desc);
+    const b=document.createElement('button');
+    b.textContent=own?(on?'Đang dùng':'Chọn'):'Mua '+s.p;
+    b.disabled=on||(!own&&save.coins<s.p);
+    b.onclick=()=>{
+      if(save.ownedVeh.includes(s.id)){
+        save.veh=s.id;unlock();sfx(660,880,0.08,'square',0.03);
+      }else if(Number.isFinite(save.coins)&&save.coins>=s.p){
+        save.coins-=s.p;save.ownedVeh.push(s.id);save.veh=s.id;
+        unlock();sfx(520,880,0.12,'triangle',0.04);
+      }else return;
+      dirty=true;persist();renderShop();
+    };
+    d.append(info,b);vList.append(d);
+  }
   list.replaceChildren();
   for(const s of SK){
     const own=save.owned.includes(s.id),on=save.skin===s.id;
