@@ -61,9 +61,9 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <body>
 <div id="wrap"><canvas id="c" width="600" height="200" tabindex="0" role="img" aria-label="Trò chơi khủng long chạy. Nhấn Space hoặc mũi tên lên để nhảy."></canvas></div>
 <div class="play-bar" aria-label="Điều khiển chính">
-  <button id="jumpBtn" type="button">⬆ NHẢY</button>
-  <button id="duck" type="button">⬇ CÚI</button>
-  <button id="atkBtn" type="button" disabled aria-label="Chém chướng ngại vật">⚔ <span class="hide-sm">ĐÁNH </span><span id="atkCnt">0</span></button>
+  <button id="jumpBtn" type="button">⬆ NHẢY<span class="hide-sm"> [Space]</span></button>
+  <button id="duck" type="button">⬇ CÚI<span class="hide-sm"> [↓]</span></button>
+  <button id="atkBtn" type="button" disabled aria-label="Chém chướng ngại vật bằng phím F hoặc J">⚔ CHÉM<span class="hide-sm"> [F/J]</span>: <span id="atkCnt">0</span></button>
 </div>
 <div class="row util-bar" aria-label="Tiện ích trò chơi">
   <button id="pauseBtn" type="button">⏸ TẠM DỪNG</button>
@@ -74,7 +74,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <button id="muteBtn" type="button" aria-label="Bật hoặc tắt âm thanh">🔊</button>
 </div>
 <p class="status" id="status" role="status" aria-live="polite">Chạm vào game hoặc nhấn Space để bắt đầu</p>
-<p class="status hint">Chạm/Space/↑ nhảy (giữ nhảy cao) · ↓ cúi · F/J chém · P tạm dừng · Xu ● · Khiên S · Nam châm M · Kiếm W · Tên lửa R</p>
+<p class="status hint">Nhảy: Chạm / Space / ↑ · Cúi: ↓ · <strong>Đánh kiếm: phím F hoặc J (nút ⚔ CHÉM)</strong> · Tạm dừng: P</p>
 <div id="live" class="sr-only" aria-live="assertive"></div>
 <div id="shop" aria-hidden="true">
   <div class="panel">
@@ -534,7 +534,7 @@ function update(k){
         const gain=Math.min(MAX_AMMO,ammo+AMMO_GAIN)-ammo;
         ammo+=gain;syncAtkBtn();
         sfx(520,880,0.14,'triangle',0.05);
-        fx.push({t:'t',txt:gain>0?`+${gain} KIẾM`:'ĐẦY KIẾM',c:'#a55eea',x:i.x,y:i.y-10,vx:0,vy:-0.7,g:0,life:32,max:32});
+        fx.push({t:'t',txt:gain>0?`+${gain} KIẾM [F/⚔]`:'ĐẦY KIẾM [F/⚔]',c:'#a55eea',x:i.x,y:i.y-10,vx:0,vy:-0.7,g:0,life:36,max:36});
         announce(`Nhặt kiếm, có ${ammo} lượt chém`);
       }else{
         sfx(520,880,0.14,'triangle',0.05);
@@ -848,7 +848,7 @@ function draw(){
     ctx.fillStyle='#8e44ad';
     px(hudX,22,2,2);
     ctx.fillStyle='#9b59b6';
-    ctx.fillText(String(ammo),hudX+13,24);
+    ctx.fillText(ammo+' [F]',hudX+13,24);
   }
   let barY=34;
   if(magT>0){ctx.fillStyle='#e74c3c';ctx.fillRect(12,barY,Math.max(0,magT/600*60),4);barY+=8}
