@@ -21,6 +21,7 @@ test('index.html has complete SEO meta tags, canonical, OG/Twitter cards, JSON-L
   assert.match(descMatch[1], /khủng long chạy/i);
 
   assert.match(html, /<meta\s+name="robots"\s+content="index,\s*follow[^"]*"/i);
+  assert.ok(html.includes('name="google-site-verification" content="oJaGIbTibxuXLGQhvqtK3rMbgvzjUv2yFnd_cdaQtPo"'));
   assert.ok(html.includes(`<link rel="canonical" href="${SITE_URL}/"`), 'Missing canonical URL');
   assert.match(html, /<link\s+rel="icon"[^>]+href="\/favicon\.svg"/i);
   assert.match(html, /<link\s+rel="manifest"\s+href="\/manifest\.webmanifest"/i);
