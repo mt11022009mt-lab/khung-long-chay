@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://khung-long-chay.vercel.app/sitemap.xml

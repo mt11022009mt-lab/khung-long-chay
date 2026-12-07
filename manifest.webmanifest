@@ -1,0 +1,18 @@
+{
+  "name": "Khủng Long Chạy Online — Game Khủng Long Nâng Cấp",
+  "short_name": "Khủng Long Chạy",
+  "description": "Chơi game Khủng Long Chạy Online miễn phí: bản nâng cấp khủng long mất mạng với 4 map luân phiên, Ô tô, Xe tăng, Đĩa bay UFO, vũ khí kiếm súng và 9 skin cực chất.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f7f7",
+  "theme_color": "#f7f7f7",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
